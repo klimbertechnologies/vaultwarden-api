@@ -569,6 +569,7 @@ class Organization(BitwardenBaseModel):
         :param force_refresh: force a refresh of the ciphers
         :return:
         """
+        sync = self.api_client.sync()
         if self._ciphers is None or force_refresh:
             self._ciphers = self._get_ciphers()
         if collection is not None:
@@ -590,71 +591,72 @@ class Organization(BitwardenBaseModel):
             return decrypt(raw_key, self.api_client.connect_token.orgs_key)
         raise BitwardenError(f"No Organizations `{self.Id}` found")
 
-    def create_login_cipher(self, name: str, username: str, password: str, uris: list[str] = None, uri: str = None, type: int = 1, folder_id: str = None, org_id: str = None, collection_ids: list[str] = None, notes: str = None, favorite: bool = False, fields: list[dict] = None ) -> CipherModel:
+    def create_login_cipher(self, name: str, username: str, password: str, uris: list[str] = None, uri: str = None, type: int = 1, folder_id: str = None, org_id: str = None, collection_ids: list[str] = None, notes: str = None, favorite: bool = False, fields: list[dict] = None ) -> CipherDetails:
         sync = self.api_client.sync()
         org_key = self.key()
+        if notes is None:
+            notes = "sample notes"
         data = {
             "organizationId": org_id,
             "type": 1,
-            "name": name,
+            "name": encrypt(2, name, self.key()),
             "collectionIds": collection_ids,
             "attachments": None,
             "card": None,
             "data": {
                 "autofillOnPageLoad": None,
-                "fields": None,
+                "fields": [],
                 "name": encrypt(2, name, self.key()),
-                "notes": notes,
+                "notes": encrypt(2, notes, self.key()),
                 "password": encrypt(2, password, self.key()),
                 "passwordHistory": [],
                 "passwordRevisionDate": None,
                 "totp": None,
                 "uri": None,
                 "uris": [],
-                "username": encrypt(2, username, self.key())
+                "username": encrypt(2, username, self.key()),
             },
             "deletedDate": None,
             "fields": [],
             "identity": None,
+            "edit": True,
             "key": None,
             "login": {
                 "autofillOnPageLoad": None,
                 "password": encrypt(2, password, self.key()),
                 "passwordRevisionDate": None,
                 "totp": None,
-                "uri": uri,
+                "uri": None,
                 "uris": [],
-                "username": encrypt(2, username, self.key())
+                "username": encrypt(2, username, self.key()),
             },
-            "notes": notes,
+            "notes": encrypt(2, notes, self.key()),
             "object": "cipherDetails",
+            "organizationUseTotp": True,
             "passwordHistory": [],
             "reprompt": 0,
             "secureNote": None,
-            "sshKey": None
+            "sshKey": None,
+            "viewPassword": True,
         }
-        #    "collectionIds": ["385aaa2a-d48d-11e9-bb5f-6b31dfebcb4d"]
-
         resp = self.api_client.api_request("POST", f"api/ciphers", json=data)
         return CipherDetails.model_validate_json(
             resp.text,
             context={"parent_id": self.Id, "client": self.api_client},
         )
 
-    def create_card_cipher(self, name: str, brand: str = None, cardholderName: str = None, code: str = None, expMonth: str = None, expYear: str = None, number: str = None, uris: list[str] = None, uri: str = None, type: int = 3, folder_id: str = None, org_id: str = None, collection_ids: list[str] = None, notes: str = None, favorite: bool = False, fields: list[dict] = None ) -> CipherModel:
+    def create_card_cipher(self, name: str, brand: str = None, cardholderName: str = None, code: str = None, expMonth: str = None, expYear: str = None, number: str = None, uris: list[str] = None, uri: str = None, type: int = 3, folder_id: str = None, org_id: str = None, collection_ids: list[str] = None, notes: str = None, favorite: bool = False, fields: list[dict] = None ) -> CipherDetails:
         sync = self.api_client.sync()
         org_key = self.key()
         data = {
-            "name": name,
-            "entity details": {
                 "organizationId": org_id,
                 "type": 3,
-                "name": name,
+                "name": encrypt(2, name, self.key()),
+                "itemName": name,
                 "collectionIds": collection_ids,
-                "attachments": None,
                 "card": {
                     "brand": encrypt(2, brand, self.key()),
-                    "cardholderName": encrypt(2, cardholderName, self.key()),
+                    "cardholderName": encrypt(2, cardholderName, self.key()), 
                     "code": encrypt(2, code, self.key()),
                     "expMonth": encrypt(2, expMonth, self.key()),
                     "expYear": encrypt(2, expYear, self.key()),
@@ -663,37 +665,34 @@ class Organization(BitwardenBaseModel):
                 "data": {
                     "brand": encrypt(2, brand, self.key()),
                     "cardholderName": encrypt(2, cardholderName, self.key()),
-                    "code": encrypt(2, code, self.key()),
+                    "code": code,
                     "expMonth": encrypt(2, expMonth, self.key()),
                     "expYear": encrypt(2, expYear, self.key()),
-                    "fields": fields,
-                    "name": encrypt(2, name, self.key()),
-                    "notes": notes,
                     "number": encrypt(2, number, self.key()),
-                    "passwordHistory": []
+                    "fields": None,
+                    "name": encrypt(2, name, self.key()),
+                    "notes": encrypt(2, notes, self.key()),
                 },
-                "deletedDate": None,
-                "fields": fields,
-                "identity": None,
                 "key": None,
                 "login": None,
-                "notes": notes,
+                "identity": None,
+                "notes": encrypt(2, notes, self.key()),
                 "object": "cipherDetails",
-                "organizationUseTotp": True,
-                "passwordHistory": [],
-                "reprompt": 0,
-                "revisionDate": "2025-11-11T18:18:41.600139Z",
-                "secureNote": None,
-                "sshKey": None
             }
-        }
-        #    "collectionIds": ["385aaa2a-d48d-11e9-bb5f-6b31dfebcb4d"]
-
         resp = self.api_client.api_request("POST", f"api/ciphers", json=data)
         return CipherDetails.model_validate_json(
             resp.text,
             context={"parent_id": self.Id, "client": self.api_client},
         )
+    def delete_cipher(self, cipher_id: UUID):
+        resp = self.api_client.api_request(
+            "DELETE",
+            f"api/ciphers/{cipher_id}",
+        )
+        if self._ciphers is None or force_refresh:
+            self._ciphers = self._get_ciphers()
+        return resp
+
 
 def get_organization(
     bitwarden_client, organisation_id: UUID | str
